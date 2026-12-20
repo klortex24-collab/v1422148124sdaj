@@ -210,7 +210,9 @@ async def on_text(m: Message):
 
 
 async def main():
-    bot = Bot(TOKEN, parse_mode=ParseMode.HTML)
+    from aiogram.client.default import DefaultBotProperties
+
+bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     await dp.start_polling(bot)
 
 

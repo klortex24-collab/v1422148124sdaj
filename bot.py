@@ -84,9 +84,9 @@ def basliklar() -> dict[str, str]:
         "origin": "https://gozcumobil.com",
         "priority": "u=1, i",
         "referer": "https://gozcumobil.com/",
-        "sec-fetch-dest: empty",
-        "sec-fetch-mode: cors",
-        "sec-fetch-site: same-site",
+        "sec-fetch-dest": "empty",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-site",
         "user-agent": ua,
     }
     if ch:

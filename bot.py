@@ -9,6 +9,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import Message
 from aiogram.enums import ParseMode
+from aiogram.client.default import DefaultBotProperties
 
 TOKEN = "9037762039:AAGaRXQpWf0aNelg8s0WH1McHkItD09vp8U"
 
@@ -210,9 +211,7 @@ async def on_text(m: Message):
 
 
 async def main():
-    from aiogram.client.default import DefaultBotProperties
-
-bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     await dp.start_polling(bot)
 
 

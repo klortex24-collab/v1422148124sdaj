@@ -312,7 +312,7 @@ async def on_text(m: Message):
 
 
 async def main():
-    bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot = Bot(TOKEN)
     await dp.start_polling(bot)
 
 

@@ -18,86 +18,64 @@ BASE = f"https://api.gozcumobil.com/api/lost-found-labels/{LABEL}"
 
 MAX_CALLS = 20
 
-# sohbet başına durum: {"stage": "phone"|"count", "phone": str}
 state: dict[int, dict] = {}
 
 
-# ─── PHP'den aynen taşınan çekirdek ─────────────────────────────────
-def basliklar() -> list[str]:
-    profiller = [
-        ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%d.0.0.0 Safari/537.36',
-         '"Google Chrome";v="%d", "Chromium";v="%d", "Not/A)Brand";v="8"', '"Windows"', "?0"),
-        ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%d.0.0.0 Safari/537.36',
-         '"Google Chrome";v="%d", "Chromium";v="%d", "Not/A)Brand";v="8"', '"macOS"', "?0"),
-        ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%d.0.0.0 Safari/537.36 Edg/%d.0.0.0',
-         '"Microsoft Edge";v="%d", "Chromium";v="%d", "Not/A)Brand";v="8"', '"Windows"', "?0"),
-        ('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:%d.0) Gecko/20100101 Firefox/%d.0',
-         None, '"Windows"', "?0"),
-        ('Mozilla/5.0 (X11; Linux x86_64; rv:%d.0) Gecko/20100101 Firefox/%d.0',
-         None, '"Linux"', "?0"),
-        ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/%d.0 Safari/605.1.15',
-         None, '"macOS"', "?0"),
-        ('Mozilla/5.0 (Linux; Android %d; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%d.0.0.0 Mobile Safari/537.36',
-         '"Google Chrome";v="%d", "Chromium";v="%d", "Not/A)Brand";v="8"', '"Android"', "?1"),
-    ]
+# ─── senin çalışan scriptten alınan header üretici ──────────────────
+PROFILLER = [
+    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{m}.0.0.0 Safari/537.36",
+     '"{b}";v="{m}", "{b2}";v="{m}", "Not/A)Brand";v="8"', '"Windows"', "?0", ("Google Chrome", "Chromium")),
+    ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{m}.0.0.0 Safari/537.36",
+     '"{b}";v="{m}", "{b2}";v="{m}", "Not/A)Brand";v="8"', '"macOS"', "?0", ("Google Chrome", "Chromium")),
+    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{m}.0.0.0 Safari/537.36 Edg/{m}.0.0.0",
+     '"{b}";v="{m}", "Chromium";v="{m}", "Not/A)Brand";v="8"', '"Windows"', "?0", ("Microsoft Edge",)),
+    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:{ff}) Gecko/20100101 Firefox/{ff}.0", None, '"Windows"', "?0", None),
+    ("Mozilla/5.0 (X11; Linux x86_64; rv:{ff}) Gecko/20100101 Firefox/{ff}.0", None, '"Linux"', "?0", None),
+    ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{s}.0 Safari/605.1.15", None, '"macOS"', "?0", None),
+    ("Mozilla/5.0 (Linux; Android {a}; SM-{mo}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{m}.0.0.0 Mobile Safari/537.36",
+     '"{b}";v="{m}", "{b2}";v="{m}", "Not/A)Brand";v="8"', '"Android"', "?1", ("Google Chrome", "Chromium")),
+]
 
-    p = random.choice(profiller)
+
+def basliklar() -> dict[str, str]:
+    ua, ch, plat, mob, mk = random.choice(PROFILLER)
     m = random.randint(119, 135)
-    r = random.randint(115, 135)
-    s = random.randint(15, 18)
-    a = random.choice([13, 14, 15])
-
-    try:
-        ua = p[0] % (m, r, s, a)
-    except TypeError:
-        ua = p[0] % (m, r, s, a, m, m, m, m)
-
-    h = [
-        "accept: application/json, text/plain, */*",
-        "accept-language: " + random.choice([
+    ua = ua.format(
+        m=m,
+        ff=random.randint(115, 135),
+        s=random.randint(15, 18),
+        a=random.choice(["13", "14", "15"]),
+        mo=random.choice(["G991B", "S918B", "A546B"]),
+    )
+    h = {
+        "accept": "application/json, text/plain, */*",
+        "accept-language": random.choice([
             "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
             "tr-TR,tr;q=0.9,en;q=0.8",
         ]),
-        "content-type: application/json",
-        "origin: https://gozcumobil.com",
-        "priority: u=1, i",
-        "referer: https://gozcumobil.com/",
-        "sec-fetch-dest: empty",
-        "sec-fetch-mode: cors",
-        "sec-fetch-site: same-site",
-        "user-agent: " + ua,
-    ]
-    if p[1]:
-        h.append("sec-ch-ua: " + (p[1] % (m, m)))
-        h.append("sec-ch-ua-mobile: " + p[3])
-        h.append("sec-ch-ua-platform: " + p[2])
+        "content-type": "application/json",
+        "origin": "https://gozcumobil.com",
+        "priority": "u=1, i",
+        "referer": "https://gozcumobil.com/",
+        "sec-fetch-dest": "empty",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-site",
+        "user-agent": ua,
+    }
+    if ch:
+        b, b2 = mk[0], mk[-1]
+        h["sec-ch-ua"] = ch.format(b=b, b2=b2, m=m)
+        h["sec-ch-ua-mobile"] = mob
+        h["sec-ch-ua-platform"] = plat
+        h["sec-ch-ua-arch"] = random.choice(['"x86"', '"arm"'])
+        h["sec-ch-ua-bitness"] = '"64"'
+        h["sec-ch-ua-model"] = '""'
+        h["sec-ch-ua-platform-version"] = (
+            '"10.0.0"' if plat == '"Windows"' else
+            '"14.0.0"' if plat == '"Android"' else
+            '"14.6.1"'
+        )
     return h
-
-
-def _headers_to_dict(headers: list[str]) -> dict[str, str]:
-    d: dict[str, str] = {}
-    for line in headers:
-        k, _, v = line.partition(":")
-        d[k.strip()] = v.strip()
-    return d
-
-
-async def istek(session: aiohttp.ClientSession, url: str, headers: list[str],
-                body: Optional[str] = None) -> tuple[int, str, str]:
-    hdict = _headers_to_dict(headers)
-    try:
-        async with session.request(
-            "POST" if body is not None else "GET",
-            url,
-            headers=hdict,
-            data=body.encode() if body is not None else None,
-            timeout=aiohttp.ClientTimeout(total=15),
-            allow_redirects=False,
-        ) as resp:
-            text = await resp.text()
-            return resp.status, text, ""
-    except Exception as e:
-        return 0, "", str(e)
 
 
 def normalize_phone(raw: str) -> Optional[str]:
@@ -111,8 +89,24 @@ def normalize_phone(raw: str) -> Optional[str]:
     return None
 
 
+async def istek(session: aiohttp.ClientSession, url: str, headers: dict[str, str],
+                body: Optional[str] = None) -> tuple[int, str, str]:
+    try:
+        async with session.request(
+            "POST" if body is not None else "GET",
+            url,
+            headers=headers,
+            data=body.encode() if body is not None else None,
+            timeout=aiohttp.ClientTimeout(total=15),
+            allow_redirects=False,
+        ) as resp:
+            text = await resp.text()
+            return resp.status, text, ""
+    except Exception as e:
+        return 0, "", str(e)
+
+
 async def call_chain(phone: str, adet: int) -> dict:
-    """PHP'deki for döngüsünün aynısı. Aynı akış, aynı bekleme."""
     ok = 0
     fail = 0
     log: list[str] = []
@@ -148,7 +142,7 @@ async def call_chain(phone: str, adet: int) -> dict:
                 fail += 1
                 log.append(f"call fail [{c2}]")
 
-            await asyncio.sleep(random.randint(300_000, 1_200_000) / 1_000_000)
+            await asyncio.sleep(random.uniform(0.3, 1.2))
 
     return {"ok": True, "phone": phone, "sent": ok, "fail": fail, "log": log}
 
